@@ -1,0 +1,17 @@
+/*! Copyright (c) 2016 Tony Kuzub, contributor and maintainer (i@like.audio). Licensed under the Apache License, Version 2.0 (http://www.apache.org/licenses/LICENSE-2.0). Ward-Beck Systems is a trademark (Ward-Beck.com - Ward-Beck.ca). */
+/* The styles of the CODEC rack (Codec-Link.WBSps.ca/web/index.ts): ten M429 Codec Link modules.
+   Why a separate file: the face's layout only. The materials and the ink come from the theme tokens.
+   The meters use the micro POD-22 bars of the transmitters (.rc-tx-bars). */
+.cdc-mod { gap: 4px; }
+.cdc-mod .wbs-mod-grp { display: flex; flex-direction: column; gap: 3px; }
+.cdc-screen { display: block; cursor: pointer; }
+.cdc-screen:is(:hover, :focus-visible) { outline: 1px solid rgba(255, 59, 47, 0.55); outline-offset: 1px; }
+.ir-idle .cdc-screen { cursor: default; outline: none; }
+.cdc-two { display: flex; flex-direction: column; gap: 2px; }
+.cdc-row { display: grid; grid-template-columns: 9px minmax(0, 1fr); gap: 5px; align-items: center; }
+.cdc-lamp { width: 9px; height: 9px; border-radius: 50%; background: #3a3a3a; box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.6); flex: none; }
+.cdc-lamp.lit { background: #4ade80; box-shadow: 0 0 6px #22c55e; }
+.cdc-lamp.bad { background: #ef4444; box-shadow: 0 0 6px #dc2626; }
+.cdc-meter { flex: 1 1 0; min-height: 0; display: flex; flex-direction: row !important; }
+.cdc-meter .cdc-bars { height: auto; min-height: 40px; }
+.cdc-extra { display: block; }

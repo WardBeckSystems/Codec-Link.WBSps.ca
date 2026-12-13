@@ -1,0 +1,9 @@
+{
+  "views": [
+    {"view": "codec", "minModules": 10, "models": ["M429"], "selectors": {".cdc-mod": 10, "[data-cdc-send]": 10, "[data-cdc-receive]": 10}}
+  ],
+  "rust": {"crates": ["wbs-codec"]},
+  "api": [
+    {"path": "/api/codec", "keys": ["model", "links", "kbps", "gstreamer"]}
+  ]
+}

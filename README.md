@@ -1,0 +1,110 @@
+# M429 CODEC LINK
+
+MP3, AAC and Opus to and from one far address over the internet, for the Ward-Beck Audio Tap and the XTM
+([XTM.WBSps.ca#123](https://github.com/WardBeckSystems/XTM.WBSps.ca/issues/123)).
+
+On a broadcast job: a remote commentary position, a return feed to the studio, an IFB over the internet, or a stream
+to a station's web player.
+
+The XTM shows it under **MOIP → CODEC**: ten M429 modules, one for each link.
+
+Each link has two sides:
+
+- **SEND:** any 48 kHz flow (its first two channels; a mono flow goes to both) is coded and sent. It goes over RTP to
+  one far address (unicast), or to a multicast group. It can also go over HTTP as a source on a streaming server.
+- **RECEIVE:** RTP on a UDP port (unicast, or a multicast group that it joins), or an HTTP stream URL. The audio is
+  decoded and goes through a jitter buffer. It is then written on the Tap's clock into the flow **`wbs-codec-rx-<n>`**
+  (48 kHz, 2 channels), for the router.
+
+## Decisions (XTM.WBSps.ca#123)
+
+These were taken 2026-12-13 (2026|59) so the work could finish. Say so in the issue to overturn any of them.
+
+| Question | Decision | Why |
+|---|---|---|
+| Model number and repo | **M429 Codec Link Module**, `Codec-Link.WBSps.ca` | The user's numbering (2026-12-13). M429 is a free number in the M42x range of the catalogue. |
+| Opus | In the Tap itself (libopus, crate `opus-codec`): 20 ms stereo frames, in-band FEC, PLC | It needs no GStreamer, so an Opus link runs on every Tap. FEC and PLC rebuild a lost frame. It is the same codec as WEB RTC. |
+| MP3 and AAC | Through a `gst-launch-1.0` child that only codes (PCM in, RTP or the stream out, and back) | The Tap has no MP3 or AAC encoder of its own. A child process, as in the Tap's GStreamer streamer, links nothing. The network, the loss counts and the repeats stay in the Tap, so every codec is counted the same way. |
+| A lost MP3 / AAC packet | Replaced by a repeat of the last packet, with the lost sequence number and time (up to 8 in a row) | MP3 and AAC decoders conceal nothing on a stream. Without the repeat, each loss would shorten the audio and drain the jitter buffer (a click, then a stall). A longer gap is an outage: the buffer empties and starts again, and the face shows a slip. |
+| RTP payloads | MP3: RFC 2250 (static type 14, one 24 ms frame per packet). AAC-LC: RFC 3640 mpeg4-generic AAC-hbr, type 97, config 1190 (48 kHz stereo). Opus: RFC 7587, type 96. | These are the common formats of codec-to-codec links. Type 14 needs no SDP. One MP3 frame per packet keeps the delay down, and one loss costs 24 ms, not 72. |
+| HTTP send | A source with HTTP PUT and Basic authorization (user `source`), the protocol of the common open-source streaming servers. MP3, ADTS AAC, or Ogg Opus. | A station's web player listens to a streaming server, not to RTP. |
+| Jitter buffer | 60 ms above one frame by default, 20 … 2000 ms for each link (JITTER) | The test result below is at 60 ms. A poor path needs more. |
+| Ports | Link n sends to and listens on 5200 + 2 (n − 1) by default (5200 … 5218) | These are clear of AES67's 5004, and each link has its own. |
+| Ten links | One rack of ten M429 | The house rule: every rack is ten modules wide. |
+
+## The face (one M429 module)
+
+| Control | What it does |
+|---|---|
+| NAME (yellow) | The user's label, 8 characters. Click it to type. |
+| SEND: INPUT | The flow that it sends; green while it sends. Click it for the list. |
+| SEND: TO | The far end: `HOST:PORT` for RTP, or `HTTP://[SOURCE:PASSWORD@]HOST[:PORT]/MOUNT` for a streaming server (port 8000 by default). Click it to type. Host names and mount points are kept in small letters; set a password with capitals and small letters through the API. |
+| SEND: FORMAT | Codec and kb/s (OPUS 32 … 256, MP3 / AAC 64 … 320). Click it for the list. |
+| Lamp, SEND | The lamp is green while it sends and red on an error (the pointer gives it). |
+| The bars | What it sends, and below them what it receives (the micro POD-22 bars). |
+| RECEIVE: FROM | `PORT`, `GROUP:PORT` (multicast), or an `HTTP://…` stream URL. Click it to type. |
+| RECEIVE: FORMAT | The codec it expects over RTP. HTTP shows AUTO, because the stream says what it is. |
+| JITTER | The buffer in ms. |
+| Lamp, RECEIVE | Green while audio comes, red on an error. |
+| OUT | `LINK n`, green while audio comes. Under it, in red only when there are some: "n SLIP" and "x % LOSS". The pointer gives the packets, kb/s, lost, late, network jitter, buffer and concealed samples. |
+
+If MP3, AAC or HTTP is on and GStreamer lacks a part, the module shows a NO GSTREAMER dot alarm with the part.
+
+## API
+
+| Method and path | Body | Answer |
+|---|---|---|
+| `GET /api/codec` | | `{model, links: [{n, name, tx: {on, src, codec, transport, kbps, host, port, mount, has_password, ttl, stats}, rx: {on, codec, transport, port, group, url, jitter_ms, flow, stats}}], kbps, gstreamer: {launch, missing}}`. `stats`: `{running, live, error, packets, kbps_now, lost, late, loss, net_jitter_ms, buffer_ms, slips, concealed, dbfs}`. The password is never given. |
+| `POST /api/codec` | `{"link": n, "name"?, "tx"?: {…}, "rx"?: {…}}`, any of the fields above (`tx.password` too) | The new GET answer. A side whose settings changed starts again. A bad field gives 400 `{"error"}` and changes nothing. Saved in `codec.json` beside the Tap log. |
+
+Codecs: `opus`, `mp3`, `aac`. Transports: `rtp`, `http`. Bit rates: 32, 48, 64, 96, 128, 160, 192, 256, 320 kb/s.
+
+## GStreamer (for MP3, AAC and HTTP)
+
+The Tap uses the `gst-launch-1.0` that its GStreamer streamer found. Otherwise it uses `WBS_GST_LAUNCH`, or the PATH.
+The parts it needs:
+
+- MP3: `lamemp3enc`, plus `mpg123audiodec` or `avdec_mp3`.
+- AAC: `avenc_aac`, `voaacenc` or `fdkaacenc`, plus `avdec_aac` or `fdkaacdec`.
+- RTP: `rtpstreampay` / `rtpstreamdepay`, `rtpmpapay` / `rtpmpadepay`, `rtpmp4gpay` / `rtpmp4gdepay`.
+- HTTP: `decodebin`, plus `oggmux` / `opusenc` for Ogg Opus.
+
+On Debian or Ubuntu, these are the packages `gstreamer1.0-plugins-good`, `gstreamer1.0-plugins-ugly` and
+`gstreamer1.0-libav`. On Windows and macOS, use the official GStreamer installer, with its complete set of plugins.
+
+`GET /api/codec` → `gstreamer.missing` lists what is missing.
+
+## Install in the Tap and the XTM
+
+This repository is a submodule of the Tap at `modules/Codec-Link.WBSps.ca` and of the XTM at `Codec-Link.WBSps.ca`.
+
+- Tap: `Cargo.toml` member `modules/Codec-Link.WBSps.ca/rust` and
+  `wbs-codec = { path = "modules/Codec-Link.WBSps.ca/rust" }`; `host/Cargo.toml` `wbs-codec.workspace = true`.
+  The host's build.rs plugs it in.
+- XTM: the view loads `Codec-Link.WBSps.ca/web/index.ts` when the folder is there (`import.meta.glob`). Without it,
+  the XTM has no CODEC key.
+
+## Files
+
+| File | Its one job |
+|---|---|
+| `rust/src/lib.rs` | The API, the checks of each field, the ten links |
+| `rust/src/link.rs` | The engine: the send and receive cores, their threads, the flow |
+| `rust/src/rtp.rs` | The RTP header, the RFC 4571 framing to the child, the tracker (loss, jitter, repeats) |
+| `rust/src/opus.rs` | Opus in the Tap: the packets, the decode with FEC and PLC |
+| `rust/src/gst.rs` | The GStreamer child: the pipelines, the parts found |
+| `rust/src/net.rs` | UDP send and receive, the HTTP source and the HTTP stream reader |
+| `rust/src/fifo.rs` | The jitter buffer |
+| `rust/src/store.rs` | codec.json |
+| `rust/src/loopback_tests.rs` | The issue's "done when", on this machine |
+| `web/index.ts` | The face: ten M429 modules |
+| `web/codec.ts` | The state: the poll of /api/codec and the POSTs |
+| `web/codec.css` | The face's layout |
+
+## Tests
+
+See [TEST.md](TEST.md).
+
+## Licence
+
+Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).

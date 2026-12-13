@@ -1,0 +1,25 @@
+[package]
+name = "wbs-codec"
+description = "M429 CODEC LINK: MP3 / AAC / Opus over RTP (unicast or multicast) or HTTP, out of any flow and in to wbs-codec-rx-<n> (XTM.WBSps.ca#123)"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Opus by libopus (built from its source by the crate, no system library), FEC and PLC: the same codec as WEB RTC.
+opus-codec = "0.2"
+serde_json.workspace = true
+ureq.workspace = true
+wbs-log.workspace = true
+wbs-mxl.workspace = true
+wbs-net.workspace = true
+wbs-common.workspace = true
+wbs-plugin.workspace = true
+wbs-rackio.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc.workspace = true
+
+[build-dependencies]
+wbs-plugin-build.workspace = true
