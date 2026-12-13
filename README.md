@@ -44,7 +44,7 @@ These were taken 2026-12-13 (2026|59) so the work could finish. Say so in the is
 | The bars | What it sends, and below them what it receives (the micro POD-22 bars). |
 | RECEIVE: FROM | `PORT`, `GROUP:PORT` (multicast), or an `HTTP://…` stream URL. Click it to type. |
 | RECEIVE: FORMAT | The codec it expects over RTP. HTTP shows AUTO, because the stream says what it is. |
-| JITTER | The buffer in ms. |
+| JITTER | The buffer in ms: in the receive FORMAT list, and on the pointer. |
 | Lamp, RECEIVE | Green while audio comes, red on an error. |
 | OUT | `LINK n`, green while audio comes. Under it, in red only when there are some: "n SLIP" and "x % LOSS". The pointer gives the packets, kb/s, lost, late, network jitter, buffer and concealed samples. |
 

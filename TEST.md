@@ -56,4 +56,14 @@ You need a Tap with this plugin, GStreamer for MP3 and AAC, and a second machine
 6. HTTP: set TO to `HTTP://SOURCE:<password>@<server>:8000/LIVE.MP3` with MP3 128. Make sure that the stream plays in a
    web player. On a second link, set FROM to the stream URL, and make sure that the audio comes back.
 
+Last automated run, 2026-12-13, on a loaded machine (load average over 40), at 128 kb/s with the 60 ms buffer:
+
+| Codec | End-to-end delay | Loss after 3 s | Underruns (stalls) |
+|---|---|---|---|
+| Opus | 82 ms | 4 of 400 packets | 0 |
+| AAC | 132 ms | 4 of 373 | 0 |
+| MP3 | 191 ms | 4 of 329 | 0 |
+
+The HTTP MP3 stream decoded 2 s of the sweep. All 23 tests pass.
+
 Last test by hand: not done yet.

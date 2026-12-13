@@ -11,9 +11,10 @@
  * - NAME: yellow, the user's label (8 characters). Click it to type.
  * - SEND: INPUT (the flow it sends; click for the list), TO (the far end: HOST:PORT for RTP, or
  *   HTTP://HOST:PORT/MOUNT for a streaming server; click to type), FORMAT (codec and kb/s; click for the list), the
- *   lamp (green while it sends, red on an error) and the SEND key, and the bars of what it sends.
+ *   lamp (green while it sends, red on an error) and the SEND key.
  * - RECEIVE: FROM (PORT, GROUP:PORT, or an HTTP stream URL; click to type), FORMAT (the codec it expects; HTTP finds
- *   it by itself), JITTER (the buffer, ms; click for the list), the lamp and the RECEIVE key, the bars, and OUT: the
+ *   it by itself; its list also sets JITTER, the buffer in ms, which the pointer shows), the lamp and the RECEIVE key; the bars (the pair it
+ *   sends, then the pair it receives), and OUT: the
  *   flow `wbs-codec-rx-<n>` for the router, green while audio comes, with "<n> SLIP" and the loss in red only when
  *   there are some.
  * - The model number M429 top right; the brand top left by theme.
@@ -40,13 +41,16 @@ const MODEL = 'M429';
 /** The jitter buffer steps offered, ms. Why: a LAN needs 20, a good internet path 60, a poor one 200 or more. */
 const JITTERS = [20, 40, 60, 80, 120, 200, 500, 1000];
 
-/** Gives a value on two rows of a dot-matrix screen. Why: addresses are longer than one row of 8. */
+/** Gives a value on one row, or two when it is longer than one row of 8. Why: addresses are often longer. */
 const two = (text: string, colour: 'yellow' | 'green' | 'red'): string =>
-  `<span class="cdc-two">${twoLines(text, COLS).map((t) => dotName(t || ' ', COLS, '', colour)).join('')}</span>`;
+  `<span class="cdc-two">${twoLines(text, COLS).filter((t, i) => i === 0 || t).map((t) => dotName(t || ' ', COLS, '', colour)).join('')}</span>`;
 
-/** Gives the two bar slots of one side. Why: every link is stereo; Pod22Rack8 fills `[data-meter-ch]`. */
-const bars = (id: string): string =>
-  `<div class="rc-tx-bars cdc-bars" data-cdc-bars="${id}"><span class="rc-tx-pair"><div class="rc-tx-bar" data-meter-ch="0"></div><div class="rc-tx-bar" data-meter-ch="1"></div></span></div>`;
+/**
+ * Gives the four bar slots of a link: the pair it sends, then the pair it receives. Why: one meter for the module
+ * (the micro POD-22 bars in pairs), so the module fits the rack's height.
+ */
+const bars = (n: number): string =>
+  `<div class="rc-tx-bars cdc-bars" data-cdc-bars="${n}">${[0, 2].map((c) => `<span class="rc-tx-pair" title="${c ? 'RECEIVE' : 'SEND'}"><div class="rc-tx-bar" data-meter-ch="${c}"></div><div class="rc-tx-bar" data-meter-ch="${c + 1}"></div></span>`).join('')}</div>`;
 
 /** Gives the TO text of the send side, as the keyboard edits it. Why: one screen sets RTP or HTTP and the address. */
 export function toText(l: Link): string {
@@ -108,7 +112,7 @@ function linkHtml(l: Link): string {
   const idle = on ? '' : ' ir-idle';
   const t = l.tx, r = l.rx, ts = t.stats, rs = r.stats;
   const inName = !on ? 'NO TAP' : t.src ? (racks.flows.find((f) => f.id === t.src)?.label || t.src) : 'NO INPUT';
-  const to = toText(l) || 'NO FAR END';
+  const to = toText(l) || 'NOT SET';
   const fmt = `${t.codec.toUpperCase()} ${t.kbps}`;
   const [txLamp, txTip] = lamp(t.on, ts.live, codec.refused[l.n] || ts.error, 'SEND');
   const [rxLamp, rxTip] = lamp(r.on, rs.live, rs.error, 'RECEIVE');
@@ -129,15 +133,13 @@ function linkHtml(l: Link): string {
       <div class="cdc-row"><i class="cdc-lamp ${txLamp}" title="${esc(`${txTip}${ts.live ? `, ${ts.kbps_now} kb/s` : ''}`)}"></i>
         <button type="button" class="wbs-key${t.on ? ' active' : ''}" data-cdc-send aria-pressed="${t.on}" title="${esc(t.on ? 'Sending: press to stop' : 'Send the input to the far end')}">SEND</button></div>
     </div>
-    <div class="wbs-mod-grp cdc-meter${idle}">${bars(`tx${l.n}`)}</div>
     <div class="wbs-mod-grp${idle}" data-title="RECEIVE">
       <span class="cdc-screen" data-cdc-from role="button" tabindex="0" title="${esc(`FROM ${fromText(l)}: PORT, GROUP:PORT, or an HTTP stream URL; click to type`)}">${two(fromText(l), rs.live ? 'green' : 'red')}</span>
-      <span class="cdc-screen" data-cdc-rxfmt role="button" tabindex="0" title="${esc(r.transport === 'http' ? 'HTTP: the codec is found by itself' : 'The codec it expects: click to pick')}">${dotName(rxFmt, COLS, '', 'red')}</span>
-      <span class="cdc-screen" data-cdc-jitter role="button" tabindex="0" title="JITTER: the buffer against the network's jitter, above one frame; more is safer and later. Click to pick">${dotName(`${r.jitter_ms} MS`, COLS, '', 'red')}</span>
+      <span class="cdc-screen" data-cdc-rxfmt role="button" tabindex="0" title="${esc(`${r.transport === 'http' ? 'HTTP: the codec is found by itself' : `${rxFmt}: the codec it expects`}; JITTER ${r.jitter_ms} ms (the buffer against the network's jitter, above one frame: more is safer and later). Click to pick either`)}">${dotName(rxFmt, COLS, '', 'red')}</span>
       <div class="cdc-row"><i class="cdc-lamp ${rxLamp}" title="${esc(rxTip)}"></i>
         <button type="button" class="wbs-key${r.on ? ' active' : ''}" data-cdc-receive aria-pressed="${r.on}" title="${esc(r.on ? 'Receiving: press to stop' : 'Receive from the far end')}">RECEIVE</button></div>
     </div>
-    <div class="wbs-mod-grp cdc-meter${idle}">${bars(`rx${l.n}`)}</div>
+    <div class="wbs-mod-grp cdc-meter${idle}">${bars(l.n)}</div>
     <div class="wbs-mod-grp${idle}" data-title="OUT" title="${esc(rxTitle)}">${dotName(`LINK ${l.n}`, COLS, '', rs.live ? 'green' : 'red')}${extra.map((x) => `<span class="cdc-extra">${dotName(x, COLS, '', 'red')}</span>`).join('')}</div>
     ${gstMissing ? '<div class="wbs-mod-grp cdc-alarm"></div>' : ''}
     <div class="wbs-mod-does">CODEC LINK ${l.n}</div>
@@ -176,12 +178,13 @@ export class CodecView {
     this.levels();
   }
 
-  /** Moves the meters to the levels of the last poll. Why: a side that is not live shows no level. */
+  /** Moves the meters to the levels of the last poll. Why: a side that is not live shows no level (−120). */
   private levels(): void {
-    const lv = (db: number[]) => (db.length ? { peak: db, rms: db } : null);
+    const side = (on: boolean, db: number[]) => [0, 1].map((c) => (on ? db[c] ?? -120 : -120));
     for (const l of codec.a.links) {
-      this.meters.get(`tx${l.n}`)?.render(l.tx.stats.live ? lv(l.tx.stats.dbfs) : null);
-      this.meters.get(`rx${l.n}`)?.render(l.rx.stats.live ? lv(l.rx.stats.dbfs) : null);
+      const tx = l.tx.stats, rx = l.rx.stats;
+      const db = [...side(tx.live, tx.dbfs), ...side(rx.live, rx.dbfs)];
+      this.meters.get(String(l.n))?.render(tx.live || rx.live ? { peak: db, rms: db } : null);
     }
   }
 
@@ -234,13 +237,13 @@ export class CodecView {
       return;
     }
     const rxFmt = at('[data-cdc-rxfmt]');
-    if (rxFmt && l.rx.transport === 'rtp') {
-      const choices: DotChoice[] = (['opus', 'mp3', 'aac'] as const).map((c) => ({ value: c, label: c.toUpperCase() }));
-      this.menu(e, rxFmt, choices, l.rx.codec, (v) => codec.set({ link: n, rx: { codec: v as CodecName } }), `LINK ${n} receive codec`);
-      return;
+    if (rxFmt) {
+      // One list: the codec it expects (RTP only; HTTP finds it by itself), then the JITTER steps.
+      const codecs: DotChoice[] = l.rx.transport === 'rtp' ? (['opus', 'mp3', 'aac'] as const).map((c) => ({ value: c, label: c.toUpperCase() })) : [];
+      const jitters: DotChoice[] = JITTERS.map((j) => ({ value: `j${j}`, label: `JITTER ${j} MS`, title: `The jitter buffer: ${j} ms above one frame` }));
+      this.menu(e, rxFmt, [...codecs, ...jitters], l.rx.transport === 'rtp' ? l.rx.codec : `j${l.rx.jitter_ms}`, (v) =>
+        codec.set({ link: n, rx: v.startsWith('j') ? { jitter_ms: +v.slice(1) } : { codec: v as CodecName } }), `LINK ${n} receive format`);
     }
-    const jit = at('[data-cdc-jitter]');
-    if (jit) this.menu(e, jit, JITTERS.map((j) => ({ value: String(j), label: `${j} MS` })), String(l.rx.jitter_ms), (v) => codec.set({ link: n, rx: { jitter_ms: +v } }), `LINK ${n} jitter`);
   }
 
   /** Gives the API call of the control under the pointer (null: not one of this rack). Why: the API hover. */
@@ -260,8 +263,7 @@ export class CodecView {
     if (d.cdcTo !== undefined) return post('TO', toText(l) || 'nothing', 'rtp: host, port · http: host, port, mount, password', { tx: { transport: l.tx.transport, host: l.tx.host || '<far end>', port: l.tx.port } }, 'tx.host');
     if (d.cdcFmt !== undefined) return post('FORMAT', `${l.tx.codec} ${l.tx.kbps}`, `opus | mp3 | aac; ${codec.a.kbps.join(', ')} kb/s`, { tx: { codec: l.tx.codec, kbps: l.tx.kbps } }, 'tx.codec');
     if (d.cdcFrom !== undefined) return post('FROM', fromText(l), 'rtp: port 1024 … 65535, group · http: url', { rx: { transport: l.rx.transport, port: l.rx.port } }, 'rx.port');
-    if (d.cdcRxfmt !== undefined) return post('RECEIVE FORMAT', l.rx.codec, 'opus | mp3 | aac', { rx: { codec: l.rx.codec } }, 'rx.codec');
-    if (d.cdcJitter !== undefined) return post('JITTER', `${l.rx.jitter_ms} ms`, '20 … 2000 ms', { rx: { jitter_ms: l.rx.jitter_ms } }, 'rx.jitter_ms');
+    if (d.cdcRxfmt !== undefined) return post('RECEIVE FORMAT, JITTER', `${l.rx.codec}, ${l.rx.jitter_ms} ms`, 'opus | mp3 | aac; 20 … 2000 ms', { rx: { codec: l.rx.codec, jitter_ms: l.rx.jitter_ms } }, 'rx.codec');
     return null;
   }
 }
