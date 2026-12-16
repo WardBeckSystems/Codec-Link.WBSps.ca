@@ -30,7 +30,7 @@ These were taken 2026-12-13 (2026|59) so the work could finish. Say so in the is
 | HTTP send | A source with HTTP PUT and Basic authorization (user `source`), the protocol of the common open-source streaming servers. MP3, ADTS AAC, or Ogg Opus. | A station's web player listens to a streaming server, not to RTP. |
 | Jitter buffer | 60 ms above one frame by default, 20 … 2000 ms for each link (JITTER) | The test result below is at 60 ms. A poor path needs more. |
 | Ports | Link n sends to and listens on 5200 + 2 (n − 1) by default (5200 … 5218) | These are clear of AES67's 5004, and each link has its own. |
-| Ten links | One rack of ten M429 | The house rule: every rack is ten modules wide. |
+| Ten links | One bucket of ten M429 | The house rule: every bucket is ten modules wide. |
 
 ## The face (one M429 module)
 
