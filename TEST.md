@@ -63,7 +63,8 @@ Last automated run, 2026-12-13, on a loaded machine (load average over 40), at 1
 | Opus | 82 ms | 4 of 400 packets | 0 |
 | AAC | 132 ms | 4 of 373 | 0 |
 | MP3 | 191 ms | 4 of 329 | 0 |
+| AC-3 | 136 ms | 2 of 248 | 0 |
 
-The HTTP MP3 stream decoded 2 s of the sweep. All 23 tests pass.
+The HTTP MP3 stream decoded 2 s of the sweep. All 24 tests pass.
 
 Last test by hand: not done yet.

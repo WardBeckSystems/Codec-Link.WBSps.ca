@@ -3,7 +3,7 @@
     {
       "model": "M429",
       "name": "Codec Link Module",
-      "does": "MP3, AAC AND OPUS OVER THE INTERNET",
+      "does": "MP3, AAC, AC-3 AND OPUS OVER THE INTERNET",
       "view": "codec",
       "archive": null,
       "from": null,

@@ -3,7 +3,7 @@
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
-| **M429 Codec Link Module** | MP3, AAC AND OPUS OVER THE INTERNET | [#codec](https://xtm.wbsps.ca/#codec) | new module | [wbs-codec](https://github.com/WardBeckSystems/M429-Codec-Link.WBSps.ca/tree/main/rust/src) |
+| **M429 Codec Link Module** | MP3, AAC, AC-3 AND OPUS OVER THE INTERNET | [#codec](https://xtm.wbsps.ca/#codec) | new module | [wbs-codec](https://github.com/WardBeckSystems/M429-Codec-Link.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
 MP3, AAC and Opus to and from one far address over the internet, for the Ward-Beck Audio Tap and the XTM
@@ -69,7 +69,7 @@ RTP and the HTTP send side have no encryption: the audio, and the password of an
 | NAME (yellow) | The user's label, 8 characters. Click it to type. |
 | SEND: INPUT | The flow that it sends; green while it sends. Click it for the list. |
 | SEND: TO | The far end: `HOST:PORT` for RTP, or `HTTP://[SOURCE:PASSWORD@]HOST[:PORT]/MOUNT` for a streaming server (port 8000 by default). Click it to type. Host names and mount points are kept in small letters; set a password with capitals and small letters through the API. |
-| SEND: FORMAT | Codec and kb/s (OPUS 32 … 256, MP3 / AAC 64 … 320). Click it for the list. |
+| SEND: FORMAT | Codec and kb/s (OPUS 32 … 256, MP3 / AAC / AC3 64 … 320). AC3 adds its DIALNORM, 1 … 31 (24 by default), shown as `DN24`. Click it for the list. |
 | Lamp, SEND | The lamp is green while it sends and red on an error (the pointer gives it). |
 | The bars | What it sends, and below them what it receives (the micro POD-22 bars). |
 | RECEIVE: FROM | `PORT`, `GROUP:PORT` (multicast), or an `HTTP://…` stream URL. Click it to type. |
@@ -114,7 +114,7 @@ The Tap answers on `http://localhost:8467`. The answers below are from a Tap wit
 | `GET /api/codec` | | `{model, links: [{n, name, tx: {on, src, codec, transport, kbps, host, port, mount, has_password, ttl, stats}, rx: {on, codec, transport, port, group, url, jitter_ms, flow, stats}}], kbps, gstreamer: {launch, missing}}`. `stats`: `{running, live, error, packets, kbps_now, lost, late, loss, net_jitter_ms, buffer_ms, slips, concealed, dbfs}`. The password is never given. |
 | `POST /api/codec` | `{"link": n, "name"?, "tx"?: {…}, "rx"?: {…}}`, any of the fields above (`tx.password` too) | The new GET answer. A side whose settings changed starts again. A bad field gives 400 `{"error"}` and changes nothing. Saved in `codec.json` beside the Tap log. |
 
-Codecs: `opus`, `mp3`, `aac`. Transports: `rtp`, `http`. Bit rates: 32, 48, 64, 96, 128, 160, 192, 256, 320 kb/s.
+Codecs: `opus`, `mp3`, `aac`, `ac3`. `tx.dialnorm`: 1 … 31 (AC-3 only; 0 is refused). Transports: `rtp`, `http`. Bit rates: 32, 48, 64, 96, 128, 160, 192, 256, 320 kb/s.
 
 ## Hooks and handles
 
@@ -238,7 +238,7 @@ These were taken 2026-12-13 (2026|59) so the work could finish. Say so in the is
 | Opus | In the Tap itself (libopus, crate `opus-codec`): 20 ms stereo frames, in-band FEC, PLC | It needs no GStreamer, so an Opus link runs on every Tap. FEC and PLC rebuild a lost frame. It is the same codec as WEB RTC. |
 | MP3 and AAC | Through a `gst-launch-1.0` child that only codes (PCM in, RTP or the stream out, and back) | The Tap has no MP3 or AAC encoder of its own. A child process, as in the Tap's GStreamer streamer, links nothing. The network, the loss counts and the repeats stay in the Tap, so every codec is counted the same way. |
 | A lost MP3 / AAC packet | Replaced by a repeat of the last packet, with the lost sequence number and time (up to 8 in a row) | MP3 and AAC decoders conceal nothing on a stream. Without the repeat, each loss would shorten the audio and drain the jitter buffer (a click, then a stall). A longer gap is an outage: the buffer empties and starts again, and the face shows a slip. |
-| RTP payloads | MP3: RFC 2250 (static type 14, one 24 ms frame per packet). AAC-LC: RFC 3640 mpeg4-generic AAC-hbr, type 97, config 1190 (48 kHz stereo). Opus: RFC 7587, type 96. | These are the common formats of codec-to-codec links. Type 14 needs no SDP. One MP3 frame per packet keeps the delay down, and one loss costs 24 ms, not 72. |
+| RTP payloads | MP3: RFC 2250 (static type 14, one 24 ms frame per packet). AAC-LC: RFC 3640 mpeg4-generic AAC-hbr, type 97, config 1190 (48 kHz stereo). Opus: RFC 7587, type 96. AC-3: RFC 4184, type 98, one 32 ms frame per packet. | These are the common formats of codec-to-codec links. Type 14 needs no SDP. One MP3 frame per packet keeps the delay down, and one loss costs 24 ms, not 72. |
 | HTTP send | A source with HTTP PUT and Basic authorization (user `source`), the protocol of the common open-source streaming servers. MP3, ADTS AAC, or Ogg Opus. | A station's web player listens to a streaming server, not to RTP. |
 | Jitter buffer | 60 ms above one frame by default, 20 … 2000 ms for each link (JITTER) | The test result below is at 60 ms. A poor path needs more. |
 | Ports | Link n sends to and listens on 5200 + 2 (n − 1) by default (5200 … 5218) | These are clear of AES67's 5004, and each link has its own. |
@@ -251,6 +251,7 @@ The parts it needs:
 
 - MP3: `lamemp3enc`, plus `mpg123audiodec` or `avdec_mp3`.
 - AAC: `avenc_aac`, `voaacenc` or `fdkaacenc`, plus `avdec_aac` or `fdkaacdec`.
+- AC-3: `avenc_ac3`, plus `avdec_ac3` or `a52dec`; `rtpac3pay` and `rtpac3depay`.
 - RTP: `rtpstreampay` / `rtpstreamdepay`, `rtpmpapay` / `rtpmpadepay`, `rtpmp4gpay` / `rtpmp4gdepay`.
 - HTTP: `decodebin`, plus `oggmux` / `opusenc` for Ogg Opus.
 
@@ -290,3 +291,21 @@ This repository is a submodule of the Tap at `modules/Codec-Link.WBSps.ca` and o
 ## Licence
 
 Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).
+
+## AC-3 and dialnorm (ATSC)
+
+AC-3 (ATSC A/52) carries **dialnorm** in every frame: how far the content's loudness is below full scale, 1 … 31
+(A/52 section 5.4.2.8). ATSC A/53 Part 5 requires it to equal the loudness of what is sent; ATSC A/85 says how.
+
+| What A/85:2026-07 says | What this module does |
+|---|---|
+| Without other agreement, the Target Loudness is −24 LKFS (section 6) | DIALNORM 24 by default |
+| Fixed dialnorm: one value, all content brought to it (section 7.3) | DIALNORM is set by hand and stays |
+| Gain after the content was measured moves dialnorm by the same dB (section 7.3.5) | Set DIALNORM to what leaves the Tap, not what came in |
+| 0 is reserved; a decoder reads it as 31 (A/52 5.4.2.8) | 0 is refused |
+
+Not here yet: measuring the content's loudness the A/85 way (dialogue-gated for programmes) and an AGREE lamp, and
+preset or agile dialnorm (A/85 sections 7.4, 7.5).
+
+Papers: [ATSC A/85](https://www.atsc.org/atsc-documents/a85-techniques-for-establishing-and-maintaining-audio-loudness-for-digital-television/)
+(A/85:2026-07 and its Annex M quick reference), [ATSC A/52:2018](https://www.atsc.org/wp-content/uploads/2015/03/A52-2018.pdf).

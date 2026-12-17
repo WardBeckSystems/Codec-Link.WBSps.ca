@@ -52,7 +52,7 @@ struct Result {
 /// Runs `codec` over RTP on this machine in real time: TX core → UDP (2 % lost from LOSS_FROM_S) → RX core →
 /// jitter buffer (60 ms, the default) → output, all on the 5 ms tick.
 fn rtp_run(codec: Codec) -> Result {
-    let mut tx = TxCore::new(codec, Transport::Rtp, 128, 0x5eed, "test TX").unwrap();
+    let mut tx = TxCore::new(codec, Transport::Rtp, 128, crate::link::DIALNORM_DEFAULT, 0x5eed, "test TX").unwrap();
     let mut rx = RxCore::new(codec, Transport::Rtp, "test RX").unwrap();
     let recv = UdpSocket::bind("127.0.0.1:0").unwrap();
     recv.set_nonblocking(true).unwrap();
@@ -109,7 +109,7 @@ fn gst_ok() -> bool {
     missing.is_empty()
 }
 
-/// Checks one codec's run against the issue's numbers. Why: the three codec tests check the same.
+/// Checks one codec's run against the issue's numbers. Why: the four codec tests check the same.
 fn check(codec: Codec) {
     let r = rtp_run(codec);
     eprintln!(
@@ -117,7 +117,8 @@ fn check(codec: Codec) {
         codec.name(), r.delay_ms, r.lost, r.sent + r.lost, r.underruns, r.tail_rms
     );
     assert!(r.delay_ms > 0.0 && r.delay_ms < 250.0, "{}: end-to-end {:.0} ms (< 250)", codec.name(), r.delay_ms);
-    assert!(r.lost >= 3, "the loss was made ({} packets)", r.lost);
+    // at least two: AC-3 sends one 32 ms frame a packet, about 62 packets in the lossy 2 s, so 2 % is 1 or 2
+    assert!(r.lost >= 2, "the loss was made ({} packets)", r.lost);
     assert_eq!(r.underruns, 0, "{}: no stall at 2 % loss", codec.name());
     assert!(r.tail_rms > 0.1, "{}: the sweep still plays at the end ({:.3})", codec.name(), r.tail_rms);
 }
@@ -142,6 +143,13 @@ fn aac_rtp_loopback_under_250_ms_and_no_stall_at_2_percent_loss() {
 }
 
 #[test]
+fn ac3_rtp_loopback_under_250_ms_and_no_stall_at_2_percent_loss() {
+    if gst_ok() {
+        check(Codec::Ac3);
+    }
+}
+
+#[test]
 fn an_http_stream_plays() {
     if !gst_ok() {
         return;
@@ -157,7 +165,7 @@ fn an_http_stream_plays() {
         let mut req = [0u8; 1024];
         let _ = std::io::Read::read(&mut c, &mut req);
         c.write_all(b"HTTP/1.0 200 OK\r\nContent-Type: audio/mpeg\r\n\r\n").unwrap();
-        let mut tx = TxCore::new(Codec::Mp3, Transport::Http, 128, 1, "test HTTP TX").unwrap();
+        let mut tx = TxCore::new(Codec::Mp3, Transport::Http, 128, crate::link::DIALNORM_DEFAULT, 1, "test HTTP TX").unwrap();
         let t0 = Instant::now();
         for k in 0..(4 * 200) {
             let due = t0 + Duration::from_millis(5 * k as u64);

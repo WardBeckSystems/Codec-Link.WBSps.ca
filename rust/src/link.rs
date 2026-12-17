@@ -39,6 +39,8 @@ pub enum Codec {
     Mp3,
     /// AAC-LC, frames of 1024 samples, coded by GStreamer.
     Aac,
+    /// AC-3 (ATSC A/52), with dialnorm in every frame. Why: ATSC television sound; A/53 and A/85 need dialnorm.
+    Ac3,
 }
 
 impl Codec {
@@ -48,11 +50,12 @@ impl Codec {
             Codec::Opus => "opus",
             Codec::Mp3 => "mp3",
             Codec::Aac => "aac",
+            Codec::Ac3 => "ac3",
         }
     }
     /// Reads a name of the API. Why: POST /api/codec and codec.json.
     pub fn parse(s: &str) -> Option<Codec> {
-        [Codec::Opus, Codec::Mp3, Codec::Aac].into_iter().find(|c| c.name() == s)
+        [Codec::Opus, Codec::Mp3, Codec::Aac, Codec::Ac3].into_iter().find(|c| c.name() == s)
     }
     /// Gives the codec's frame in samples at 48 kHz. Why: the jitter buffer's target is one frame plus JITTER.
     pub(crate) fn frame(self) -> usize {
@@ -60,6 +63,7 @@ impl Codec {
             Codec::Opus => 960,
             Codec::Mp3 => 1152,
             Codec::Aac => 1024,
+            Codec::Ac3 => 1536,
         }
     }
     /// Gives the RTP clock of the codec. Why: MP3 (RFC 2250) counts at 90 kHz, AAC and Opus at the audio rate.
@@ -72,6 +76,7 @@ impl Codec {
             Codec::Opus => "audio/ogg",
             Codec::Mp3 => "audio/mpeg",
             Codec::Aac => "audio/aac",
+            Codec::Ac3 => "audio/ac3",
         }
     }
 }
@@ -123,7 +128,13 @@ pub struct TxCfg {
     pub password: String,
     /// The multicast TTL. Why: a group on a routed plant needs more than 1.
     pub ttl: u32,
+    /// AC-3 only: dialnorm, 1–31, the content's loudness below full scale (24 = −24 LKFS). A/52 5.4.2.8; A/85 7.3.5
+    /// writes it unsigned, as here. Why: A/53 Part 5 requires it to equal the loudness of what is sent.
+    pub dialnorm: u8,
 }
+
+/// The dialnorm of a new link: 24, A/85's Target Loudness of −24 LKFS for content without metadata (A/85 section 6).
+pub const DIALNORM_DEFAULT: u8 = 24;
 
 /// The receive settings of a link. Why: POST /api/codec sets them; codec.json keeps them.
 #[derive(Clone, Debug, PartialEq)]
@@ -163,7 +174,7 @@ impl LinkCfg {
         let port = 5200 + 2 * (n as u16 - 1);
         LinkCfg {
             name: String::new(),
-            tx: TxCfg { on: false, src: String::new(), codec: Codec::Opus, transport: Transport::Rtp, kbps: 128, host: String::new(), port, mount: "/live".into(), password: String::new(), ttl: 16 },
+            tx: TxCfg { on: false, src: String::new(), codec: Codec::Opus, transport: Transport::Rtp, kbps: 128, host: String::new(), port, mount: "/live".into(), password: String::new(), ttl: 16, dialnorm: DIALNORM_DEFAULT },
             rx: RxCfg { on: false, codec: Codec::Opus, transport: Transport::Rtp, port, group: String::new(), url: String::new(), jitter_ms: 60 },
         }
     }
@@ -179,12 +190,12 @@ pub(crate) enum TxCore {
 
 impl TxCore {
     /// Makes the send codec. Why: one call for each start of a sending link.
-    pub(crate) fn new(codec: Codec, transport: Transport, kbps: u32, ssrc: u32, label: &str) -> Result<TxCore, String> {
+    pub(crate) fn new(codec: Codec, transport: Transport, kbps: u32, dialnorm: u8, ssrc: u32, label: &str) -> Result<TxCore, String> {
         if codec == Codec::Opus && transport == Transport::Rtp {
             return Ok(TxCore::Opus(OpusTx::new(kbps, ssrc)?, Vec::new()));
         }
         let (aac_enc, _, _) = gst::elements();
-        let child = GstChild::start(label, &gst::tx_text(codec, transport, kbps, &aac_enc))?;
+        let child = GstChild::start(label, &gst::tx_text(codec, transport, kbps, dialnorm, &aac_enc))?;
         Ok(TxCore::Gst(child, (transport == Transport::Rtp).then(Deframer::default)))
     }
 
@@ -406,7 +417,7 @@ fn tx_loop(n: usize, cfg: TxCfg, stats: Arc<Mutex<Stats>>, stop: Arc<AtomicBool>
             Transport::Rtp => Sink::udp(&cfg.host, cfg.port, cfg.ttl),
             Transport::Http => Sink::http(&cfg.host, cfg.port, &cfg.mount, &cfg.password, cfg.codec.mime(), &label),
         };
-        let (mut sink, mut core) = match sink.and_then(|s| TxCore::new(cfg.codec, cfg.transport, cfg.kbps, ssrc, &label).map(|c| (s, c))) {
+        let (mut sink, mut core) = match sink.and_then(|s| TxCore::new(cfg.codec, cfg.transport, cfg.kbps, cfg.dialnorm, ssrc, &label).map(|c| (s, c))) {
             Ok(v) => v,
             Err(e) => {
                 fail(&stats, e);
@@ -642,7 +653,7 @@ mod tests {
 
     #[test]
     fn names_round_trip() {
-        for c in [Codec::Opus, Codec::Mp3, Codec::Aac] {
+        for c in [Codec::Opus, Codec::Mp3, Codec::Aac, Codec::Ac3] {
             assert_eq!(Codec::parse(c.name()), Some(c));
         }
         assert_eq!(Transport::parse("http"), Some(Transport::Http));

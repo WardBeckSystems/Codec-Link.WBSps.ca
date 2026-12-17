@@ -157,7 +157,7 @@ pub(crate) fn apply(c: &LinkCfg, d: &Map<String, Value>) -> Result<LinkCfg, Stri
         let x = &mut c.tx;
         if let Some(v) = flag(t, "on")? { x.on = v; }
         if let Some(v) = text(t, "src", 128)? { x.src = v; }
-        if let Some(v) = text(t, "codec", 8)? { x.codec = Codec::parse(&v).ok_or("tx.codec: opus, mp3 or aac")?; }
+        if let Some(v) = text(t, "codec", 8)? { x.codec = Codec::parse(&v).ok_or("tx.codec: opus, mp3, aac or ac3")?; }
         if let Some(v) = text(t, "transport", 8)? { x.transport = Transport::parse(&v).ok_or("tx.transport: rtp or http")?; }
         if let Some(v) = num(t, "kbps", 32, 320)? {
             x.kbps = *link::KBPS.iter().find(|k| **k as u64 == v).ok_or(format!("tx.kbps: one of {:?}", link::KBPS))?;
@@ -173,13 +173,15 @@ pub(crate) fn apply(c: &LinkCfg, d: &Map<String, Value>) -> Result<LinkCfg, Stri
         }
         if let Some(v) = text(t, "password", 64)? { x.password = v; }
         if let Some(v) = num(t, "ttl", 1, 255)? { x.ttl = v as u32; }
+        // A/52 5.4.2.8: 1–31; 0 is reserved (a decoder reads it as 31), so it is refused here
+        if let Some(v) = num(t, "dialnorm", 1, 31)? { x.dialnorm = v as u8; }
         if x.on && x.host.is_empty() { return Err("tx.host: the far end, before ON".into()); }
     }
     if let Some(r) = d.get("rx") {
         let r = r.as_object().ok_or("rx: an object")?;
         let x = &mut c.rx;
         if let Some(v) = flag(r, "on")? { x.on = v; }
-        if let Some(v) = text(r, "codec", 8)? { x.codec = Codec::parse(&v).ok_or("rx.codec: opus, mp3 or aac")?; }
+        if let Some(v) = text(r, "codec", 8)? { x.codec = Codec::parse(&v).ok_or("rx.codec: opus, mp3, aac or ac3")?; }
         if let Some(v) = text(r, "transport", 8)? { x.transport = Transport::parse(&v).ok_or("rx.transport: rtp or http")?; }
         if let Some(v) = num(r, "port", 1024, 65535)? { x.port = v as u16; }
         if let Some(v) = text(r, "group", 15)? {

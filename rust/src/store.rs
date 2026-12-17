@@ -18,7 +18,7 @@ pub(crate) fn to_json(c: &LinkCfg) -> Value {
     json!({
         "name": c.name,
         "tx": {"on": c.tx.on, "src": c.tx.src, "codec": c.tx.codec.name(), "transport": c.tx.transport.name(), "kbps": c.tx.kbps,
-               "host": c.tx.host, "port": c.tx.port, "mount": c.tx.mount, "password": c.tx.password, "ttl": c.tx.ttl},
+               "host": c.tx.host, "port": c.tx.port, "mount": c.tx.mount, "password": c.tx.password, "ttl": c.tx.ttl, "dialnorm": c.tx.dialnorm},
         "rx": {"on": c.rx.on, "codec": c.rx.codec.name(), "transport": c.rx.transport.name(), "port": c.rx.port, "group": c.rx.group,
                "url": c.rx.url, "jitter_ms": c.rx.jitter_ms},
     })
