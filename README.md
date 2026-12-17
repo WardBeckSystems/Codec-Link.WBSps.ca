@@ -3,7 +3,7 @@
 <!-- made:top -->
 | Module | What it does | Live module | Archive document | Core code |
 |---|---|---|---|---|
-| **M429 Codec Link Module** | MP3, AAC AND OPUS OVER THE INTERNET | [#codec](https://xtm.wbsps.ca/#codec) | new module | [wbs-codec](https://github.com/WardBeckSystems/Codec-Link.WBSps.ca/tree/main/rust/src) |
+| **M429 Codec Link Module** | MP3, AAC AND OPUS OVER THE INTERNET | [#codec](https://xtm.wbsps.ca/#codec) | new module | [wbs-codec](https://github.com/WardBeckSystems/M429-Codec-Link.WBSps.ca/tree/main/rust/src) |
 <!-- /made:top -->
 
 MP3, AAC and Opus to and from one far address over the internet, for the Ward-Beck Audio Tap and the XTM
@@ -121,7 +121,7 @@ Codecs: `opus`, `mp3`, `aac`. Transports: `rtp`, `http`. Bit rates: 32, 48, 64, 
 <!-- made:hooks -->
 ### DSP and engine
 
-Crate [`wbs-codec`](https://github.com/WardBeckSystems/Codec-Link.WBSps.ca/tree/main/rust/src)
+Crate [`wbs-codec`](https://github.com/WardBeckSystems/M429-Codec-Link.WBSps.ca/tree/main/rust/src)
 
 | Public item | What it does |
 |---|---|

@@ -7,7 +7,7 @@
       "view": "codec",
       "archive": null,
       "from": null,
-      "core": { "repo": "WardBeckSystems/Codec-Link.WBSps.ca", "path": "rust/src", "crate": "wbs-codec" },
+      "core": { "repo": "WardBeckSystems/M429-Codec-Link.WBSps.ca", "path": "rust/src", "crate": "wbs-codec" },
       "engine": { "plugin": "codec", "device": "link*" },
       "io": { "in": "audio", "out": "audio" },
       "guide": [
