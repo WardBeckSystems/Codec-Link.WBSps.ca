@@ -20,13 +20,18 @@ export type TransportName = 'rtp' | 'http';
 export interface SideStats {
   running: boolean; live: boolean; error: string; packets: number; kbps_now: number; lost: number; late: number;
   loss: number; net_jitter_ms: number; buffer_ms: number; slips: number; concealed: number; dbfs: number[];
+  /** AC-3 send: the dialnorm in the stream now (AGILE moves it); null for the other codecs */
+  dialnorm_now?: number | null;
 }
 /** The send side of a link. Why: the SEND half of an M429 module is drawn from it. */
 export interface LinkTx {
   on: boolean; src: string; codec: CodecName; transport: TransportName; kbps: number; host: string; port: number;
   mount: string; has_password: boolean; ttl: number;
   /** AC-3: dialnorm 1–31 (ATSC A/52 5.4.2.8), 24 by default (A/85 section 6) */
-  dialnorm: number; stats: SideStats;
+  dialnorm: number;
+  /** AC-3: FIXED (A/85 7.3) or AGILE (7.5: it follows the M437 PROGRAMME loudness of the input) */
+  dialmode: 'fixed' | 'agile';
+  stats: SideStats;
 }
 /** The receive side of a link. Why: the RECEIVE half of an M429 module is drawn from it. */
 export interface LinkRx {
@@ -51,7 +56,7 @@ export const fresh = (): CodecLinks => ({
     const port = 5200 + 2 * k;
     return {
       n: k + 1, name: '',
-      tx: { on: false, src: '', codec: 'opus' as const, transport: 'rtp' as const, kbps: 128, host: '', port, mount: '/live', has_password: false, ttl: 16, dialnorm: 24, stats: quiet() },
+      tx: { on: false, src: '', codec: 'opus' as const, transport: 'rtp' as const, kbps: 128, host: '', port, mount: '/live', has_password: false, ttl: 16, dialnorm: 24, dialmode: 'fixed' as const, stats: quiet() },
       rx: { on: false, codec: 'opus' as const, transport: 'rtp' as const, port, group: '', url: '', jitter_ms: 60, flow: `wbs-codec-rx-${k + 1}`, stats: quiet() },
     };
   }),

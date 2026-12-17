@@ -175,6 +175,10 @@ pub(crate) fn apply(c: &LinkCfg, d: &Map<String, Value>) -> Result<LinkCfg, Stri
         if let Some(v) = num(t, "ttl", 1, 255)? { x.ttl = v as u32; }
         // A/52 5.4.2.8: 1–31; 0 is reserved (a decoder reads it as 31), so it is refused here
         if let Some(v) = num(t, "dialnorm", 1, 31)? { x.dialnorm = v as u8; }
+        // A/85 7.3 FIXED, 7.5 AGILE
+        if let Some(v) = text(t, "dialmode", 8)? {
+            x.agile = match v.to_ascii_lowercase().as_str() { "fixed" => false, "agile" => true, _ => return Err("tx.dialmode: fixed or agile".into()) };
+        }
         if x.on && x.host.is_empty() { return Err("tx.host: the far end, before ON".into()); }
     }
     if let Some(r) = d.get("rx") {
@@ -270,6 +274,21 @@ mod tests {
         ] {
             assert!(apply(&c, &obj(bad)).is_err(), "{bad}");
         }
+    }
+
+    /// dialnorm FIXED or AGILE (A/85 7.3, 7.5); AGILE moves only once settled and out of ±2 dB.
+    #[test]
+    fn dialnorm_fixed_or_agile() {
+        let c = LinkCfg::default_for(1);
+        assert!(apply(&c, &obj(r#"{"tx": {"dialmode": "AGILE"}}"#)).unwrap().tx.agile);
+        assert!(!apply(&c, &obj(r#"{"tx": {"dialmode": "fixed"}}"#)).unwrap().tx.agile);
+        assert!(apply(&c, &obj(r#"{"tx": {"dialmode": "auto"}}"#)).is_err());
+        use link::agile_next;
+        assert_eq!(agile_next(24, Some(-27.4), 400), Some(27), "out of ±2 dB: it moves");
+        assert_eq!(agile_next(24, Some(-25.9), 400), None, "within ±2 dB: it stays");
+        assert_eq!(agile_next(24, Some(-30.0), 100), None, "not settled yet");
+        assert_eq!(agile_next(24, None, 400), None);
+        assert_eq!(agile_next(24, Some(-45.0), 400), Some(31));
     }
 
     #[test]

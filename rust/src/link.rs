@@ -131,6 +131,24 @@ pub struct TxCfg {
     /// AC-3 only: dialnorm, 1–31, the content's loudness below full scale (24 = −24 LKFS). A/52 5.4.2.8; A/85 7.3.5
     /// writes it unsigned, as here. Why: A/53 Part 5 requires it to equal the loudness of what is sent.
     pub dialnorm: u8,
+    /// AC-3 only: AGILE dialnorm (A/85 7.5): it follows the PROGRAMME loudness that the M437 measures of `src`
+    /// (/api/programme), starting from `dialnorm`. Else FIXED (A/85 7.3): `dialnorm` as set.
+    pub agile: bool,
+}
+
+/// AGILE: the counted blocks before the first change (30 s of programme), and the least time between two changes.
+/// Why: each change starts the encoder again (a short gap), so it changes only when dialnorm is out of A/85's ±2 dB.
+pub const AGILE_MIN_BLOCKS: u64 = 300;
+pub const AGILE_EVERY: Duration = Duration::from_secs(30);
+
+/// Gives the new dialnorm of an AGILE link, or None: only once the reading is settled and dialnorm `now` no longer
+/// agrees with it within ±2 dB (A/85 section 6). Pure: the send thread asks it, the tests too.
+pub fn agile_next(now: u8, programme: Option<f64>, blocks: u64) -> Option<u8> {
+    let p = programme.filter(|p| p.is_finite())?;
+    if blocks < AGILE_MIN_BLOCKS || (-(now as f64) - p).abs() <= 2.0 {
+        return None;
+    }
+    Some((-p).round().clamp(1.0, 31.0) as u8)
 }
 
 /// The dialnorm of a new link: 24, A/85's Target Loudness of −24 LKFS for content without metadata (A/85 section 6).
@@ -174,7 +192,7 @@ impl LinkCfg {
         let port = 5200 + 2 * (n as u16 - 1);
         LinkCfg {
             name: String::new(),
-            tx: TxCfg { on: false, src: String::new(), codec: Codec::Opus, transport: Transport::Rtp, kbps: 128, host: String::new(), port, mount: "/live".into(), password: String::new(), ttl: 16, dialnorm: DIALNORM_DEFAULT },
+            tx: TxCfg { on: false, src: String::new(), codec: Codec::Opus, transport: Transport::Rtp, kbps: 128, host: String::new(), port, mount: "/live".into(), password: String::new(), ttl: 16, dialnorm: DIALNORM_DEFAULT, agile: false },
             rx: RxCfg { on: false, codec: Codec::Opus, transport: Transport::Rtp, port, group: String::new(), url: String::new(), jitter_ms: 60 },
         }
     }
@@ -346,6 +364,8 @@ pub(crate) struct Stats {
     pub concealed: u64,
     pub live: bool,
     pub peak: Vec<f32>,
+    /// AC-3: the dialnorm in the stream now (AGILE moves it); 0 for the other codecs.
+    pub dialnorm: u8,
     /// For the bit rate: the bytes and the time at the last whole second.
     mark: Option<(Instant, u64)>,
 }
@@ -406,6 +426,9 @@ fn fail(stats: &Arc<Mutex<Stats>>, e: impl Into<String>) {
 /// Why: the codec and the network must never hold the Tap's audio; a failure is shown and tried again each 2 s.
 fn tx_loop(n: usize, cfg: TxCfg, stats: Arc<Mutex<Stats>>, stop: Arc<AtomicBool>) {
     let label = format!("CODEC LINK {n} TX");
+    let agile = cfg.agile && cfg.codec == Codec::Ac3;
+    let mut dn = cfg.dialnorm;
+    let mut moved = Instant::now();
     while !stop.load(Ordering::Relaxed) {
         if let Some(why) = wbs_common::profile::refuse_transmit() {
             fail(&stats, why);
@@ -417,7 +440,7 @@ fn tx_loop(n: usize, cfg: TxCfg, stats: Arc<Mutex<Stats>>, stop: Arc<AtomicBool>
             Transport::Rtp => Sink::udp(&cfg.host, cfg.port, cfg.ttl),
             Transport::Http => Sink::http(&cfg.host, cfg.port, &cfg.mount, &cfg.password, cfg.codec.mime(), &label),
         };
-        let (mut sink, mut core) = match sink.and_then(|s| TxCore::new(cfg.codec, cfg.transport, cfg.kbps, cfg.dialnorm, ssrc, &label).map(|c| (s, c))) {
+        let (mut sink, mut core) = match sink.and_then(|s| TxCore::new(cfg.codec, cfg.transport, cfg.kbps, dn, ssrc, &label).map(|c| (s, c))) {
             Ok(v) => v,
             Err(e) => {
                 fail(&stats, e);
@@ -425,12 +448,28 @@ fn tx_loop(n: usize, cfg: TxCfg, stats: Arc<Mutex<Stats>>, stop: Arc<AtomicBool>
                 continue;
             }
         };
-        stats.lock().unwrap_or_else(|e| e.into_inner()).running = true;
+        {
+            let mut s = stats.lock().unwrap_or_else(|e| e.into_inner());
+            s.running = true;
+            s.dialnorm = if cfg.codec == Codec::Ac3 { dn } else { 0 };
+        }
+        let mut looked = Instant::now();
         let (mut reader, mut cursor, mut tries) = (None::<Reader>, 0usize, Instant::now() - Duration::from_secs(10));
         let mut peak = Vec::new();
         let mut err = String::new();
         while !stop.load(Ordering::Relaxed) && err.is_empty() {
             std::thread::sleep(Duration::from_millis(5));
+            // AGILE: each 5 s the M437's reading of the input; a new dialnorm starts the encoder again.
+            if agile && looked.elapsed() >= Duration::from_secs(5) {
+                looked = Instant::now();
+                let q = format!("flow={}", cfg.src);
+                let v = wbs_plugin::route_get("/api/programme", &q).and_then(|r| wbs_plugin::params::reply_value(&r)).unwrap_or_default();
+                if let Some(d) = agile_next(dn, v["programme"].as_f64(), v["blocks"].as_u64().unwrap_or(0)).filter(|_| moved.elapsed() >= AGILE_EVERY) {
+                    wbs_log::info("codec", &format!("{label}: AGILE dialnorm {dn} -> {d} (PROGRAMME {} LKFS)", v["programme"]));
+                    (dn, moved) = (d, Instant::now());
+                    break;
+                }
+            }
             if reader.is_none() && tries.elapsed() >= Duration::from_secs(1) {
                 tries = Instant::now();
                 match Reader::open(&cfg.src) {
@@ -644,6 +683,7 @@ pub(crate) fn stats_json(s: &Stats) -> Value {
         "loss": (s.loss * 10000.0).round() / 10000.0, "net_jitter_ms": (s.jitter_ms * 10.0).round() / 10.0,
         "buffer_ms": s.buffer_ms, "slips": s.slips, "concealed": s.concealed,
         "dbfs": s.peak.iter().map(|p| dbfs(*p)).collect::<Vec<_>>(),
+        "dialnorm_now": (s.dialnorm > 0).then_some(s.dialnorm),
     })
 }
 

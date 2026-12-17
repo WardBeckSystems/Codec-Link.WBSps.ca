@@ -113,7 +113,7 @@ function linkHtml(l: Link): string {
   const t = l.tx, r = l.rx, ts = t.stats, rs = r.stats;
   const inName = !on ? 'NO TAP' : t.src ? (racks.flows.find((f) => f.id === t.src)?.label || t.src) : 'NO INPUT';
   const to = toText(l) || 'NOT SET';
-  const fmt = `${t.codec.toUpperCase()} ${t.kbps}${t.codec === 'ac3' ? ` DN${t.dialnorm}` : ''}`;
+  const fmt = `${t.codec.toUpperCase()} ${t.kbps}${t.codec === 'ac3' ? ` ${t.dialmode === 'agile' ? 'AG' : 'DN'}${t.stats.dialnorm_now ?? t.dialnorm}` : ''}`;
   const [txLamp, txTip] = lamp(t.on, ts.live, codec.refused[l.n] || ts.error, 'SEND');
   const [rxLamp, rxTip] = lamp(r.on, rs.live, rs.error, 'RECEIVE');
   const rxFmt = r.transport === 'http' ? 'AUTO' : r.codec.toUpperCase();
@@ -234,11 +234,15 @@ export class CodecView {
         .filter((k) => (c === 'opus' ? k <= 256 : k >= 64))
         .map((k) => ({ value: `${c} ${k}`, label: `${c.toUpperCase()} ${k}`, title: `${c.toUpperCase()} at ${k} kb/s` })));
       // AC-3: then its dialnorm, 1–31 (ATSC A/52 5.4.2.8); it must equal the loudness of what is sent (A/53, A/85 7.3)
-      const dn: DotChoice[] = l.tx.codec === 'ac3' ? Array.from({ length: 31 }, (_, i) => 31 - i).map((d) => ({
-        value: `dn ${d}`, label: `DIALNORM ${d}`, title: `dialnorm ${d}: the content is at −${d} LKFS${d === 24 ? ' (A/85 target)' : ''}` })) : [];
+      // FIXED keeps the number; AGILE (A/85 7.5) starts from it and follows the M437 PROGRAMME loudness of the input
+      const dn: DotChoice[] = l.tx.codec === 'ac3' ? [
+        { value: 'mode fixed', label: 'DIALNORM FIXED', title: 'FIXED (A/85 7.3): the dialnorm set here' },
+        { value: 'mode agile', label: 'DIALNORM AGILE', title: 'AGILE (A/85 7.5): it follows the PROGRAMME loudness of the input, when out of ±2 dB' },
+        ...Array.from({ length: 31 }, (_, i) => 31 - i).map((d) => ({
+          value: `dn ${d}`, label: `DIALNORM ${d}`, title: `dialnorm ${d}: the content is at −${d} LKFS${d === 24 ? ' (A/85 target)' : ''}` }))] : [];
       this.menu(e, fmt, [...choices, ...dn], `${l.tx.codec} ${l.tx.kbps}`, (v) => {
         const [c, k] = v.split(' ');
-        codec.set({ link: n, tx: c === 'dn' ? { dialnorm: +k! } : { codec: c as CodecName, kbps: +k! } });
+        codec.set({ link: n, tx: c === 'dn' ? { dialnorm: +k! } : c === 'mode' ? { dialmode: k as 'fixed' | 'agile' } : { codec: c as CodecName, kbps: +k! } });
       }, `LINK ${n} format`);
       return;
     }
@@ -267,7 +271,7 @@ export class CodecView {
     if (d.cdcName !== undefined) return post('NAME', l.name, 'up to 8 characters', { name: l.name }, 'name');
     if (d.cdcSrc !== undefined) return post('INPUT', l.tx.src || 'nothing', 'a 48 kHz flow id', { tx: { src: l.tx.src || '<flow id>' } }, 'tx.src');
     if (d.cdcTo !== undefined) return post('TO', toText(l) || 'nothing', 'rtp: host, port · http: host, port, mount, password', { tx: { transport: l.tx.transport, host: l.tx.host || '<far end>', port: l.tx.port } }, 'tx.host');
-    if (d.cdcFmt !== undefined) return post('FORMAT', `${l.tx.codec} ${l.tx.kbps}`, `opus | mp3 | aac | ac3; ${codec.a.kbps.join(', ')} kb/s; dialnorm 1 … 31`, { tx: { codec: l.tx.codec, kbps: l.tx.kbps, dialnorm: l.tx.dialnorm } }, 'tx.codec');
+    if (d.cdcFmt !== undefined) return post('FORMAT', `${l.tx.codec} ${l.tx.kbps}`, `opus | mp3 | aac | ac3; ${codec.a.kbps.join(', ')} kb/s; dialnorm 1 … 31, fixed | agile`, { tx: { codec: l.tx.codec, kbps: l.tx.kbps, dialnorm: l.tx.dialnorm, dialmode: l.tx.dialmode } }, 'tx.codec');
     if (d.cdcFrom !== undefined) return post('FROM', fromText(l), 'rtp: port 1024 … 65535, group · http: url', { rx: { transport: l.rx.transport, port: l.rx.port } }, 'rx.port');
     if (d.cdcRxfmt !== undefined) return post('RECEIVE FORMAT, JITTER', `${l.rx.codec}, ${l.rx.jitter_ms} ms`, 'opus | mp3 | aac | ac3; 20 … 2000 ms', { rx: { codec: l.rx.codec, jitter_ms: l.rx.jitter_ms } }, 'rx.codec');
     return null;
