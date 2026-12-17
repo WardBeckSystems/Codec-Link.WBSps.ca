@@ -142,7 +142,7 @@ function linkHtml(l: Link): string {
     <div class="wbs-mod-grp cdc-meter${idle}">${bars(l.n)}</div>
     <div class="wbs-mod-grp${idle}" data-title="OUT" title="${esc(rxTitle)}">${dotName(`LINK ${l.n}`, COLS, '', rs.live ? 'green' : 'red')}${extra.map((x) => `<span class="cdc-extra">${dotName(x, COLS, '', 'red')}</span>`).join('')}</div>
     ${gstMissing ? '<div class="wbs-mod-grp cdc-alarm"></div>' : ''}
-    <div class="wbs-mod-does">CODEC LINK ${l.n}</div>
+    <div class="wbs-mod-does">CODEC LINK</div>
   </section>`;
 }
 

@@ -11,11 +11,11 @@
       "engine": { "plugin": "codec", "device": "link*" },
       "io": { "in": "audio", "out": "audio" },
       "guide": [
-        "PICK the source at NO INPUT.",
-        "PUSH NOT SET. Type the far address.",
-        "PICK the codec at OPUS 128.",
+        "PICK the source at the top SEND screen.",
+        "TYPE the far address on the next screen.",
+        "PICK the codec on the screen below it.",
         "PUSH SEND. Its lamp turns green.",
-        "SET the port at the top RECEIVE screen.",
+        "TYPE the port at the top RECEIVE screen.",
         "PUSH RECEIVE. Its lamp turns green with audio.",
         "WATCH LINK turn green at OUT."
       ]
