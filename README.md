@@ -288,10 +288,6 @@ This repository is a submodule of the Tap at `modules/Codec-Link.WBSps.ca` and o
 | `web/codec.ts` | The state: the poll of /api/codec and the POSTs |
 | `web/codec.css` | The face's layout |
 
-## Licence
-
-Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).
-
 ## AC-3 and dialnorm (ATSC)
 
 AC-3 (ATSC A/52) carries **dialnorm** in every frame: how far the content's loudness is below full scale, 1 … 31
@@ -309,3 +305,7 @@ preset or agile dialnorm (A/85 sections 7.4, 7.5).
 
 Papers: [ATSC A/85](https://www.atsc.org/atsc-documents/a85-techniques-for-establishing-and-maintaining-audio-loudness-for-digital-television/)
 (A/85:2026-07 and its Annex M quick reference), [ATSC A/52:2018](https://www.atsc.org/wp-content/uploads/2015/03/A52-2018.pdf).
+
+## Licence
+
+Apache License 2.0 ([LICENSE](LICENSE), [NOTICE](NOTICE)).
