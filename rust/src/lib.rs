@@ -233,7 +233,7 @@ pub(crate) fn devices() -> Vec<wbs_plugin::Device> {
             kind: "codec-link".into(),
             on: l.tx_stats.lock().is_ok_and(|s| s.live) || l.rx_stats.lock().is_ok_and(|s| s.live),
             writes: if l.cfg.rx.on { vec![link::rx_flow(i + 1)] } else { vec![] },
-            reads: if l.cfg.tx.on { vec![l.cfg.tx.src.clone()] } else { vec![] },
+            reads: if l.cfg.tx.on && !l.cfg.tx.src.is_empty() { vec![l.cfg.tx.src.clone()] } else { vec![] },
             endpoints: vec!["/api/codec".into()],
             extra: json!({"tx": format!("{} {} {}:{}", l.cfg.tx.codec.name(), l.cfg.tx.transport.name(), l.cfg.tx.host, l.cfg.tx.port),
                           "rx": format!("{} {} :{}", l.cfg.rx.codec.name(), l.cfg.rx.transport.name(), l.cfg.rx.port)}),

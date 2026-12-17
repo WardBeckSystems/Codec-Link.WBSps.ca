@@ -33,8 +33,11 @@ pub(crate) const KBPS: [u32; 9] = [32, 48, 64, 96, 128, 160, 192, 256, 320];
 /// The codec of a link. Why: the face's CODEC key and the API name it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Codec {
+    /// Opus, 20 ms frames, coded in the Tap.
     Opus,
+    /// MP3, 24 ms frames, coded by GStreamer.
     Mp3,
+    /// AAC-LC, frames of 1024 samples, coded by GStreamer.
     Aac,
 }
 
@@ -76,7 +79,9 @@ impl Codec {
 /// How a link travels. Why: RTP for codec-to-codec links, HTTP for a streaming server or a web player.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Transport {
+    /// RTP over UDP, to one address or a multicast group.
     Rtp,
+    /// HTTP: a source on a streaming server, or a stream URL to receive.
     Http,
 }
 
@@ -98,17 +103,23 @@ impl Transport {
 /// The send settings of a link. Why: POST /api/codec sets them; codec.json keeps them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TxCfg {
+    /// SEND: true while the link sends.
     pub on: bool,
     /// The flow that it sends (its first two channels; a mono flow to both).
     pub src: String,
+    /// The codec it sends.
     pub codec: Codec,
+    /// RTP or HTTP.
     pub transport: Transport,
+    /// The bit rate, kb/s: 32, 48, 64, 96, 128, 160, 192, 256 or 320.
     pub kbps: u32,
     /// RTP: the far codec (a name or an address; a multicast group sends to the group). HTTP: the streaming server.
     pub host: String,
+    /// The port of the far end.
     pub port: u16,
-    /// HTTP: the mount point ("/live.mp3") and the source password.
+    /// HTTP: the mount point ("/live.mp3").
     pub mount: String,
+    /// HTTP: the source password. GET /api/codec never gives it.
     pub password: String,
     /// The multicast TTL. Why: a group on a routed plant needs more than 1.
     pub ttl: u32,
@@ -117,11 +128,15 @@ pub struct TxCfg {
 /// The receive settings of a link. Why: POST /api/codec sets them; codec.json keeps them.
 #[derive(Clone, Debug, PartialEq)]
 pub struct RxCfg {
+    /// RECEIVE: true while the link receives.
     pub on: bool,
+    /// The codec it expects over RTP (an HTTP stream says its own).
     pub codec: Codec,
+    /// RTP or HTTP.
     pub transport: Transport,
-    /// RTP: the UDP port it listens on, and a multicast group to join ("" = unicast).
+    /// RTP: the UDP port it listens on.
     pub port: u16,
+    /// RTP: the multicast group to join ("" = unicast).
     pub group: String,
     /// HTTP: the stream URL.
     pub url: String,
@@ -134,7 +149,9 @@ pub struct RxCfg {
 pub struct LinkCfg {
     /// The user's label (yellow, 8 characters); "" = none.
     pub name: String,
+    /// The send side.
     pub tx: TxCfg,
+    /// The receive side.
     pub rx: RxCfg,
 }
 

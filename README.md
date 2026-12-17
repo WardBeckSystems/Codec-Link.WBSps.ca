@@ -32,7 +32,15 @@ These were taken 2026-12-13 (2026|59) so the work could finish. Say so in the is
 | Ports | Link n sends to and listens on 5200 + 2 (n − 1) by default (5200 … 5218) | These are clear of AES67's 5004, and each link has its own. |
 | Ten links | One bucket of ten M429 | The house rule: every bucket is ten modules wide. |
 
-## The face (one M429 module)
+## How to use
+
+The steps are in [module.json](module.json). At the far end, the port at FROM is the port that you set at TO. Both ends
+use the same codec. Start with OPUS: it needs no GStreamer. To receive only, do the RECEIVE steps alone. The received
+sound is in the flow `wbs-codec-rx-<n>`, for the router. If the sound stops or SLIP counts up, pick more JITTER.
+
+RTP and the HTTP send side have no encryption: the audio, and the password of an HTTP source, go in the clear.
+
+## Controls
 
 | Control | What it does |
 |---|---|
@@ -74,6 +82,15 @@ On Debian or Ubuntu, these are the packages `gstreamer1.0-plugins-good`, `gstrea
 
 `GET /api/codec` → `gstreamer.missing` lists what is missing.
 
+## Reuse it
+
+- **As a link, with no code:** send `POST /api/codec` to the Tap. The received audio is an ordinary flow, so each module
+  that takes a flow can use it.
+- **In Rust:** the crate `wbs-codec` is a plugin of the Audio Tap and builds in its workspace. `plug()` registers it and
+  starts the links that `codec.json` has on; `status()` gives the same answer as `GET /api/codec`. The settings types
+  (`LinkCfg`, `TxCfg`, `RxCfg`, `Codec`, `Transport`) are public. The codecs, the RTP code and the jitter buffer are private
+  to the crate. [rust/examples/use_it.rs](rust/examples/use_it.rs) makes the settings of a link.
+
 ## Install in the Tap and the XTM
 
 This repository is a submodule of the Tap at `modules/Codec-Link.WBSps.ca` and of the XTM at `Codec-Link.WBSps.ca`.
@@ -97,11 +114,12 @@ This repository is a submodule of the Tap at `modules/Codec-Link.WBSps.ca` and o
 | `rust/src/fifo.rs` | The jitter buffer |
 | `rust/src/store.rs` | codec.json |
 | `rust/src/loopback_tests.rs` | The issue's "done when", on this machine |
+| `rust/examples/use_it.rs` | The smallest program that uses the settings types |
 | `web/index.ts` | The face: ten M429 modules |
 | `web/codec.ts` | The state: the poll of /api/codec and the POSTs |
 | `web/codec.css` | The face's layout |
 
-## Tests
+## Test
 
 See [TEST.md](TEST.md).
 

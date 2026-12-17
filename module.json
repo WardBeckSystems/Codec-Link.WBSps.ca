@@ -1,0 +1,24 @@
+{
+  "modules": [
+    {
+      "model": "M429",
+      "name": "Codec Link Module",
+      "does": "MP3, AAC AND OPUS OVER THE INTERNET",
+      "view": "codec",
+      "archive": null,
+      "from": null,
+      "core": { "repo": "WardBeckSystems/Codec-Link.WBSps.ca", "path": "rust/src", "crate": "wbs-codec" },
+      "engine": { "plugin": "codec", "device": "link*" },
+      "io": { "in": "audio", "out": "audio" },
+      "guide": [
+        "PICK the source at NO INPUT.",
+        "PUSH NOT SET. Type the far address.",
+        "PICK the codec at OPUS 128.",
+        "PUSH SEND. Its lamp turns green.",
+        "SET the port at the top RECEIVE screen.",
+        "PUSH RECEIVE. Its lamp turns green with audio.",
+        "WATCH LINK turn green at OUT."
+      ]
+    }
+  ]
+}
