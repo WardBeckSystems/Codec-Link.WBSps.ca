@@ -12,10 +12,10 @@
       "io": { "in": "audio", "out": "audio" },
       "guide": [
         "PICK the source at the top SEND screen.",
-        "TYPE the far address on the next screen.",
+        "TYPE the far address:port below, like 10.0.0.5:5004.",
         "PICK the codec on the screen below it.",
         "PUSH SEND. Its lamp turns green.",
-        "TYPE the port at the top RECEIVE screen.",
+        "TYPE your port at the top RECEIVE screen.",
         "PUSH RECEIVE. Its lamp turns green with audio.",
         "WATCH LINK turn green at OUT."
       ]

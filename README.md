@@ -48,10 +48,10 @@ Hold the model number M429 for 0.6 s: the board opens.
 Open the XTM at [#codec](https://xtm.wbsps.ca/#codec). The [Ward-Beck Audio Tap](https://github.com/WardBeckSystems/Ward-Beck-Audio-Tap) must run on the same computer.
 
 1. PICK the source at the top SEND screen.
-2. TYPE the far address on the next screen.
+2. TYPE the far address:port below, like 10.0.0.5:5004.
 3. PICK the codec on the screen below it.
 4. PUSH SEND. Its lamp turns green.
-5. TYPE the port at the top RECEIVE screen.
+5. TYPE your port at the top RECEIVE screen.
 6. PUSH RECEIVE. Its lamp turns green with audio.
 7. WATCH LINK turn green at OUT.
 <!-- /made:use -->
