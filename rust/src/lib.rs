@@ -174,10 +174,36 @@ pub(crate) fn apply(c: &LinkCfg, d: &Map<String, Value>) -> Result<LinkCfg, Stri
         if let Some(v) = text(t, "password", 64)? { x.password = v; }
         if let Some(v) = num(t, "ttl", 1, 255)? { x.ttl = v as u32; }
         // A/52 5.4.2.8: 1–31; 0 is reserved (a decoder reads it as 31), so it is refused here
-        if let Some(v) = num(t, "dialnorm", 1, 31)? { x.dialnorm = v as u8; }
-        // A/85 7.3 FIXED, 7.5 AGILE
+        // A/85 7.3 FIXED, 7.4 PRESET, 7.5 AGILE
         if let Some(v) = text(t, "dialmode", 8)? {
-            x.agile = match v.to_ascii_lowercase().as_str() { "fixed" => false, "agile" => true, _ => return Err("tx.dialmode: fixed or agile".into()) };
+            (x.agile, x.preset) = match v.to_ascii_lowercase().as_str() {
+                "fixed" => (false, None),
+                "agile" => (true, None),
+                "preset" => (false, Some(x.preset.unwrap_or(0))),
+                _ => return Err("tx.dialmode: fixed, preset or agile".into()),
+            };
+        }
+        if let Some(p) = t.get("presets") {
+            let a = p.as_array().filter(|a| a.len() == 4).ok_or("tx.presets: four dialnorms, A … D")?;
+            for (i, v) in a.iter().enumerate() {
+                x.presets[i] = v.as_u64().filter(|d| (1..=31).contains(d)).ok_or("tx.presets: each 1 … 31")? as u8;
+            }
+        }
+        // the preset in use, A … D (or 1 … 4): PRESET mode. Why: the automation's switch (A/85 7.4)
+        if let Some(p) = t.get("preset").filter(|p| !p.is_null()) {
+            let i = match p {
+                Value::String(s) if s.len() == 1 && ("A"..="D").contains(&s.to_ascii_uppercase().as_str()) => s.to_ascii_uppercase().as_bytes()[0] - b'A',
+                _ => p.as_u64().filter(|n| (1..=4).contains(n)).ok_or("tx.preset: A … D")? as u8 - 1,
+            };
+            (x.agile, x.preset) = (false, Some(i));
+        }
+        // dialnorm sets the preset in use in PRESET mode, else the fixed one; a whole setting (it has the presets, as
+        // saved) sets the fixed one
+        if let Some(v) = num(t, "dialnorm", 1, 31)? {
+            match x.preset.filter(|_| !t.contains_key("presets")) {
+                Some(i) => x.presets[i as usize] = v as u8,
+                None => x.dialnorm = v as u8,
+            }
         }
         if x.on && x.host.is_empty() { return Err("tx.host: the far end, before ON".into()); }
     }
@@ -276,13 +302,25 @@ mod tests {
         }
     }
 
-    /// dialnorm FIXED or AGILE (A/85 7.3, 7.5); AGILE moves only once settled and out of ±2 dB.
+    /// dialnorm FIXED, PRESET or AGILE (A/85 7.3, 7.4, 7.5); AGILE moves only once settled and out of ±2 dB.
     #[test]
-    fn dialnorm_fixed_or_agile() {
+    fn dialnorm_fixed_preset_or_agile() {
         let c = LinkCfg::default_for(1);
         assert!(apply(&c, &obj(r#"{"tx": {"dialmode": "AGILE"}}"#)).unwrap().tx.agile);
         assert!(!apply(&c, &obj(r#"{"tx": {"dialmode": "fixed"}}"#)).unwrap().tx.agile);
         assert!(apply(&c, &obj(r#"{"tx": {"dialmode": "auto"}}"#)).is_err());
+        // PRESET (A/85 7.4): the automation picks A … D; dialnorm then sets the preset in use
+        let p = apply(&c, &obj(r#"{"tx": {"preset": "B"}}"#)).unwrap();
+        assert_eq!((p.tx.preset, p.tx.dialnorm_start(), p.tx.agile), (Some(1), 27, false));
+        let p = apply(&p, &obj(r#"{"tx": {"dialnorm": 26}}"#)).unwrap();
+        assert_eq!((p.tx.presets, p.tx.dialnorm), ([24, 26, 21, 31], 24));
+        let p = apply(&p, &obj(r#"{"tx": {"preset": 4}}"#)).unwrap();
+        assert_eq!(p.tx.dialnorm_start(), 31);
+        assert_eq!(apply(&p, &obj(r#"{"tx": {"dialmode": "fixed"}}"#)).unwrap().tx.dialnorm_start(), 24);
+        assert!(apply(&c, &obj(r#"{"tx": {"preset": "E"}}"#)).is_err());
+        assert!(apply(&c, &obj(r#"{"tx": {"presets": [24, 0, 21, 31]}}"#)).is_err());
+        let saved = store::to_json(&p);
+        assert_eq!(apply(&c, saved.as_object().unwrap()).unwrap().tx, p.tx, "saved and read back");
         use link::agile_next;
         assert_eq!(agile_next(24, Some(-27.4), 400), Some(27), "out of ±2 dB: it moves");
         assert_eq!(agile_next(24, Some(-25.9), 400), None, "within ±2 dB: it stays");

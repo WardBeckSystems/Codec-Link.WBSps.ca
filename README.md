@@ -297,13 +297,14 @@ AC-3 (ATSC A/52) carries **dialnorm** in every frame: how far the content's loud
 |---|---|
 | Without other agreement, the Target Loudness is −24 LKFS (section 6) | DIALNORM 24 by default |
 | Fixed dialnorm: one value, all content brought to it (section 7.3) | DIALNORM FIXED: the number set by hand stays |
+| Preset dialnorm: a few values loaded ahead, switched by automation for content of known loudness (section 7.4) | DIALNORM PRESET A … D (24, 27, 21, 31 at first): the automation switches them with POST `{"link": n, "tx": {"preset": "B"}}`, or a LOGIC block. DIALNORM n then sets the preset in use. Each switch starts the encoder again: a short gap (7.4.2) |
 | Agile dialnorm: it follows the content's measured loudness (section 7.5) | DIALNORM AGILE: it follows the M437's PROGRAMME loudness of the input (dialogue-gated, `/api/programme?flow=`), once 30 s are counted and only when out of ±2 dB, at most once each 30 s. Each change starts the encoder again: a short gap |
 | Gain after the content was measured moves dialnorm by the same dB (section 7.3.5) | Set DIALNORM to what leaves the Tap, not what came in |
 | 0 is reserved; a decoder reads it as 31 (A/52 5.4.2.8) | 0 is refused |
 
 The M437 Loudness measures the content the A/85 way and lights AGREE when the dialnorm this link sends is within ±2 dB
-(Loudness.WBSps.ca, "PROGRAMME loudness and dialnorm"). The FORMAT screen reads `AC3 192 DN24`, or `AG27` in AGILE (the
-dialnorm in the stream now). Not here: preset dialnorm (A/85 7.4), which needs each programme's own metadata.
+(Loudness.WBSps.ca, "PROGRAMME loudness and dialnorm"). The FORMAT screen reads `AC3 192 DN24`, `PB27` on PRESET B, or `AG27`
+in AGILE (the dialnorm in the stream now).
 
 Papers: [ATSC A/85](https://www.atsc.org/atsc-documents/a85-techniques-for-establishing-and-maintaining-audio-loudness-for-digital-television/)
 (A/85:2026-07 and its Annex M quick reference), [ATSC A/52:2018](https://www.atsc.org/wp-content/uploads/2015/03/A52-2018.pdf).

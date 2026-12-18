@@ -29,8 +29,12 @@ export interface LinkTx {
   mount: string; has_password: boolean; ttl: number;
   /** AC-3: dialnorm 1–31 (ATSC A/52 5.4.2.8), 24 by default (A/85 section 6) */
   dialnorm: number;
-  /** AC-3: FIXED (A/85 7.3) or AGILE (7.5: it follows the M437 PROGRAMME loudness of the input) */
-  dialmode: 'fixed' | 'agile';
+  /** AC-3: FIXED (A/85 7.3), PRESET (7.4: one of four, switched by automation) or AGILE (7.5: it follows the M437
+   *  PROGRAMME loudness of the input) */
+  dialmode: 'fixed' | 'preset' | 'agile';
+  /** AC-3 PRESET: the dialnorms A … D, and the one in use (null outside PRESET) */
+  presets?: number[];
+  preset?: 'A' | 'B' | 'C' | 'D' | null;
   stats: SideStats;
 }
 /** The receive side of a link. Why: the RECEIVE half of an M429 module is drawn from it. */

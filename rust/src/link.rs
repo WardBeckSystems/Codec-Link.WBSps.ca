@@ -134,6 +134,21 @@ pub struct TxCfg {
     /// AC-3 only: AGILE dialnorm (A/85 7.5): it follows the PROGRAMME loudness that the M437 measures of `src`
     /// (/api/programme), starting from `dialnorm`. Else FIXED (A/85 7.3): `dialnorm` as set.
     pub agile: bool,
+    /// AC-3 only: PRESET dialnorm (A/85 7.4): four values loaded ahead, A … D, for content of known loudness.
+    pub presets: [u8; 4],
+    /// The preset in use (0 … 3, A … D) in PRESET mode; None in FIXED or AGILE. Automation switches it (POST tx.preset,
+    /// or a LOGIC block); each switch starts the encoder again, a short gap (A/85 7.4.2).
+    pub preset: Option<u8>,
+}
+
+/// The presets of a new link: the A/85 target first, then a softer, a louder and the softest content.
+pub const PRESETS_DEFAULT: [u8; 4] = [24, 27, 21, 31];
+
+impl TxCfg {
+    /// The dialnorm the encoder starts with: the preset in use in PRESET mode, else `dialnorm`.
+    pub fn dialnorm_start(&self) -> u8 {
+        self.preset.map_or(self.dialnorm, |i| self.presets[i as usize % 4])
+    }
 }
 
 /// AGILE: the counted blocks before the first change (30 s of programme), and the least time between two changes.
@@ -192,7 +207,7 @@ impl LinkCfg {
         let port = 5200 + 2 * (n as u16 - 1);
         LinkCfg {
             name: String::new(),
-            tx: TxCfg { on: false, src: String::new(), codec: Codec::Opus, transport: Transport::Rtp, kbps: 128, host: String::new(), port, mount: "/live".into(), password: String::new(), ttl: 16, dialnorm: DIALNORM_DEFAULT, agile: false },
+            tx: TxCfg { on: false, src: String::new(), codec: Codec::Opus, transport: Transport::Rtp, kbps: 128, host: String::new(), port, mount: "/live".into(), password: String::new(), ttl: 16, dialnorm: DIALNORM_DEFAULT, agile: false, presets: PRESETS_DEFAULT, preset: None },
             rx: RxCfg { on: false, codec: Codec::Opus, transport: Transport::Rtp, port, group: String::new(), url: String::new(), jitter_ms: 60 },
         }
     }
@@ -426,8 +441,8 @@ fn fail(stats: &Arc<Mutex<Stats>>, e: impl Into<String>) {
 /// Why: the codec and the network must never hold the Tap's audio; a failure is shown and tried again each 2 s.
 fn tx_loop(n: usize, cfg: TxCfg, stats: Arc<Mutex<Stats>>, stop: Arc<AtomicBool>) {
     let label = format!("CODEC LINK {n} TX");
-    let agile = cfg.agile && cfg.codec == Codec::Ac3;
-    let mut dn = cfg.dialnorm;
+    let agile = cfg.agile && cfg.preset.is_none() && cfg.codec == Codec::Ac3;
+    let mut dn = cfg.dialnorm_start();
     let mut moved = Instant::now();
     while !stop.load(Ordering::Relaxed) {
         if let Some(why) = wbs_common::profile::refuse_transmit() {
